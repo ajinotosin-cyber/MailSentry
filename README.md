@@ -32,7 +32,7 @@ The goal is to help users make informed decisions before interacting with suspic
 
 ## Live Application
 
-[Insert Streamlit Deployment Link Here]
+https://mailsentry-ztmggwy8kfko7bmwcqkbdd.streamlit.app/
 
 ## Developer
 
