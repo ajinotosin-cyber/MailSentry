@@ -311,7 +311,7 @@ if st.button(
 
         st.success(verdict)
         st.write(summary)
-        st.write(f"Indicators Found: {len(findings)}")
+        
 # ==========================
 # FOOTER
 # ==========================
