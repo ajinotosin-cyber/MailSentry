@@ -145,6 +145,41 @@ class TestFinancialFraud(unittest.TestCase):
         finding = analyze_financial_fraud("Lunch plans", "Want to grab lunch this week?")
         self.assertIsNone(finding)
 
+    def test_gift_card_scam_pattern_detected(self):
+        """Regression test for a real false negative found via broader
+        testing: a genuine gift-card BEC scam phrased naturally
+        ('purchase SOME gift cards... send me the codes') was not
+        detected at all -- the only prior signal was the exact literal
+        phrase 'purchase gift cards', which doesn't match natural
+        paraphrasing."""
+        finding = analyze_financial_fraud(
+            "", "I need you to purchase some gift cards, scratch off the back, and send me the codes.",
+        )
+        self.assertIsNotNone(finding)
+
+    def test_bare_gift_card_mention_alone_does_not_fire(self):
+        """The fix for the false negative above must not itself become a
+        false positive: legitimate emails routinely mention giving a
+        gift card (rewards, birthdays, employee recognition) without
+        that being remotely suspicious. 'gift card' is deliberately NOT
+        strong-alone -- it only fires combined with a second signal
+        (see test_gift_card_scam_pattern_detected)."""
+        finding = analyze_financial_fraud("", "Happy birthday! Here is a $25 gift card for you.")
+        self.assertIsNone(finding)
+
+    def test_bank_detail_change_natural_phrasing_detected(self):
+        """Regression test for a real false negative: a classic vendor
+        bank-detail-change BEC scam, phrased naturally ('we have changed
+        our banking details'), didn't match any of the original
+        STRONG_ALONE phrases, which only covered more formal/different
+        wordings ('update our banking details', 'change of bank
+        details')."""
+        finding = analyze_financial_fraud(
+            "", "Please note that we have changed our banking details for future payments.",
+        )
+        self.assertIsNotNone(finding)
+        self.assertIn("changed our banking details", finding.matched_terms)
+
 
 class TestSenderAnalysis(unittest.TestCase):
     def test_empty_sender_returns_no_findings(self):
@@ -158,6 +193,25 @@ class TestSenderAnalysis(unittest.TestCase):
         findings = analyze_sender("security@company.com", "IT Security Team")
         # company.com is not a free provider, so this specific check shouldn't fire.
         self.assertFalse(any("free email provider" in f.detail.lower() for f in findings))
+
+    def test_security_hyphenated_domain_now_detected(self):
+        """Regression test for a real false negative found via broader
+        testing: a tech-support-scam domain
+        ('windows-defender-security.com') wasn't flagged at all, because
+        the hyphenated-domain check only recognized the word 'secure',
+        not 'security' -- a different, extremely common word in exactly
+        this kind of scam domain."""
+        findings = analyze_sender("alert@windows-defender-security.com", "Windows Security Center")
+        self.assertTrue(any("hyphenated" in f.title.lower() for f in findings))
+
+    def test_generic_service_hyphenation_not_flagged(self):
+        """Regression test for a false positive found while fixing the
+        above: broadening the word list to also catch 'security'
+        surfaced that 'service' (already in the original list) is too
+        generic for this check -- 'customer-service-team.co' is an
+        entirely ordinary business domain, not a phishing signal."""
+        findings = analyze_sender("support@customer-service-team.co", "Customer Service")
+        self.assertFalse(any("hyphenated" in f.title.lower() for f in findings))
 
     def test_lookalike_domain_detected(self):
         findings = analyze_sender("alerts@paypa1.com", "PayPal")

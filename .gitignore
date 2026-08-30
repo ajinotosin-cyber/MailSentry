@@ -15,3 +15,10 @@ env/
 .idea/
 .DS_Store
 *.code-workspace
+
+# Secrets (this project currently uses no external API keys/secrets, but
+# reserved defensively in case that changes)
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml

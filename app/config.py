@@ -95,10 +95,25 @@ FINANCIAL_FRAUD_KEYWORDS: tuple[str, ...] = (
     "credit card", "debit card", "transaction", "bank account",
     "tax refund", "billing issue", "outstanding balance",
     "update our bank account", "update our banking details",
-    "change of bank details", "purchase gift cards", "send bitcoin",
-    "cryptocurrency payment", "wallet address", "payroll", "salary",
+    "change of bank details", "purchase gift cards", "gift card", "gift cards",
+    "send bitcoin", "cryptocurrency payment", "wallet address", "payroll", "salary",
     "direct deposit", "wire the funds", "make payment immediately",
     "urgent payment", "vendor payment", "beneficiary account",
+    "changed our bank details", "changed our banking details",
+    "changed our bank account", "updated our bank details",
+    "updated our banking details", "new bank details", "new banking details",
+    "new account details", "our account has changed",
+    # Deliberately weak (not strong-alone): these describe the SCAM'S
+    # request-and-send pattern specifically, so they co-occur with
+    # "gift card"/"gift cards" in an actual gift-card scam ("purchase
+    # some gift cards... send me the codes") but essentially never in a
+    # legitimate gift-card email, which is about GIVING one to the
+    # recipient, not asking them to buy one and send back the codes.
+    # This lets the 2-distinct-match threshold tell the two apart
+    # without "gift card" alone needing to be a strong-alone trigger,
+    # which was flagging ordinary rewards/birthday/recognition emails.
+    "send me the codes", "send the codes", "scratch off the back",
+    "picture of the card", "redemption code",
 )
 
 EXECUTIVE_IMPERSONATION_KEYWORDS: tuple[str, ...] = (
@@ -141,7 +156,10 @@ FINANCIAL_FRAUD_STRONG_ALONE: frozenset[str] = frozenset({
     "wire transfer", "bank transfer", "purchase gift cards", "send bitcoin",
     "cryptocurrency payment", "wallet address", "update our bank account",
     "update our banking details", "change of bank details", "wire the funds",
-    "beneficiary account",
+    "beneficiary account", "changed our bank details", "changed our banking details",
+    "changed our bank account", "updated our bank details", "updated our banking details",
+    "new bank details", "new banking details", "new account details",
+    "our account has changed",
 })
 
 # CREDENTIAL_HARVESTING_KEYWORDS has the same problem, in a different

@@ -302,6 +302,26 @@ if result is not None:
                 if info_bits:
                     st.markdown(" &nbsp;|&nbsp; ".join(info_bits), unsafe_allow_html=True)
 
+                if ha.received_chain:
+                    with st.expander(f"Received header chain ({len(ha.received_chain)} hop"
+                                      f"{'s' if len(ha.received_chain) != 1 else ''}, informational)"):
+                        st.caption(
+                            "Shown as-is for manual review, newest hop first — not scored and no "
+                            "automated verdict is drawn from it. Received headers can be forged by "
+                            "an attacker who controls the originating server, and unusual-looking "
+                            "routing can also be entirely legitimate (load balancers, forwarding "
+                            "rules, mailing list relays)."
+                        )
+                        for hop in ha.received_chain:
+                            label = f"**Hop {hop.index}**"
+                            if hop.from_part:
+                                label += f" — from `{hop.from_part}`"
+                            if hop.by_part:
+                                label += f" by `{hop.by_part}`"
+                            st.markdown(label)
+                            if hop.timestamp:
+                                st.caption(hop.timestamp)
+
         # ---- Investigation Summary ----
         with st.container(border=True, key="ms_card_summary"):
             st.markdown('<div class="ms-section-title">Investigation Summary</div>', unsafe_allow_html=True)

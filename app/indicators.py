@@ -241,8 +241,15 @@ def analyze_sender(sender_email: str, sender_name: str) -> list[Finding]:
             ))
             break  # one lookalike finding is enough; avoid noisy duplicates
 
-    # Hyphenated "security-sounding" domain segments.
-    if re.search(r"-(secure|verify|login|account|support|service|update)\b", domain):
+    # Hyphenated "security-sounding" domain segments. "service" was
+    # deliberately excluded (unlike "support") -- concretely demonstrated
+    # to false-positive on ordinary business domains like
+    # "customer-service-team.co", and it's generic enough (customer
+    # service, food service, etc.) that it doesn't carry the same
+    # phishing-specific signal "support" does in practice.
+    if re.search(r"-(secure|security|verify|verification|login|signin|account|accounts|"
+                 r"support|update|alert|confirm|confirmation|recovery|protect|"
+                 r"protection|helpdesk)\b", domain):
         findings.append(Finding(
             category=CAT_SENDER_ANOMALY,
             title="Domain contains a security-themed hyphenated segment",

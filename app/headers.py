@@ -13,12 +13,25 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from email import message_from_string
 
 from app.indicators import Finding
 
 CAT_HEADER_ANALYSIS = "Header Analysis"
 
 _EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+@dataclass(frozen=True)
+class ReceivedHop:
+    """One 'Received:' header, lightly parsed for display. Index 1 is
+    the MOST RECENT hop (closest to the recipient); each relaying server
+    prepends its own Received line, so the chain reads newest-first."""
+    index: int
+    from_part: str | None
+    by_part: str | None
+    timestamp: str | None
+    raw: str
 
 
 @dataclass
@@ -32,6 +45,7 @@ class HeaderAnalysisResult:
     spf_result: str | None = None
     dkim_result: str | None = None
     dmarc_result: str | None = None
+    received_chain: list[ReceivedHop] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     parse_note: str | None = None
 
@@ -91,6 +105,44 @@ def _is_related_domain(domain_a: str, domain_b: str) -> bool:
     return domain_a.endswith("." + domain_b) or domain_b.endswith("." + domain_a)
 
 
+def parse_received_chain(headers_text: str) -> list[ReceivedHop]:
+    """Extracts every 'Received:' header, in the order they appear (most
+    recent hop first -- each relaying server prepends its own line, per
+    RFC 5321/5322).
+
+    Deliberately informational-only: no Finding, no score impact. A
+    Received chain is useful context for a human analyst (unusual
+    routing, hostname/IP inconsistencies), but reliably distinguishing a
+    genuinely suspicious hop from an unusual-but-legitimate one (load
+    balancers, forwarding rules, mailing list relays) needs more context
+    than header text alone provides -- and Received headers can
+    themselves be forged by an attacker who controls the originating
+    server, so MailSentry shows the raw chain rather than drawing an
+    automated conclusion from it."""
+    if not headers_text or not headers_text.strip():
+        return []
+    try:
+        msg = message_from_string(headers_text)
+    except Exception:
+        return []
+
+    raw_hops = msg.get_all("Received") or []
+    hops: list[ReceivedHop] = []
+    for i, raw in enumerate(raw_hops, start=1):
+        normalized = re.sub(r"\s+", " ", raw).strip()
+        from_match = re.search(r"\bfrom\s+(\S+(?:\s+\([^)]*\))?)", normalized, re.IGNORECASE)
+        by_match = re.search(r"\bby\s+(\S+)", normalized, re.IGNORECASE)
+        timestamp = normalized.rsplit(";", 1)[-1].strip() if ";" in normalized else None
+        hops.append(ReceivedHop(
+            index=i,
+            from_part=from_match.group(1).strip() if from_match else None,
+            by_part=by_match.group(1).strip() if by_match else None,
+            timestamp=timestamp,
+            raw=normalized,
+        ))
+    return hops
+
+
 def analyze_headers(headers_text: str) -> HeaderAnalysisResult:
     result = HeaderAnalysisResult()
     if not headers_text or not headers_text.strip():
@@ -107,6 +159,8 @@ def analyze_headers(headers_text: str) -> HeaderAnalysisResult:
     result.spf_result = _extract_auth_result(headers_text, "spf")
     result.dkim_result = _extract_auth_result(headers_text, "dkim")
     result.dmarc_result = _extract_auth_result(headers_text, "dmarc")
+
+    result.received_chain = parse_received_chain(headers_text)
 
     findings: list[Finding] = []
 

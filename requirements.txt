@@ -1,2 +1,7 @@
-streamlit
-fpdf2
+# Minimum-version bounds, not exact pins -- an exact pin resolved in
+# one build environment isn't guaranteed installable on every
+# deployment Python version. For a fully reproducible build, generate
+# a lockfile in your actual deployment environment:
+#   pip install -r requirements.txt && pip freeze > requirements-lock.txt
+streamlit>=1.32
+fpdf2>=2.7

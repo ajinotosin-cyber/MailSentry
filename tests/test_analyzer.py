@@ -155,6 +155,42 @@ class TestAnalyzeEmailFinancialFraud(unittest.TestCase):
         ))
         self.assertIn("Financial Fraud", result.score.categories_present)
 
+    def test_gift_card_bec_scam_end_to_end(self):
+        """End-to-end regression test for a real false negative found via
+        broader batch testing: a naturally-phrased gift-card BEC scam
+        ('purchase SOME gift cards', not the literal 'purchase gift
+        cards') previously scored only 12/100 Low Risk with a single
+        Social Engineering finding -- Financial Fraud never fired."""
+        result = analyze_email(EmailInput(
+            sender_email="ceo.wilson@compnay-corp.com", sender_name="Michael Wilson",
+            subject="Quick task",
+            body=(
+                "I need you to purchase some gift cards for a client appreciation event. "
+                "Get 5 x $100 Amazon gift cards, scratch off the back, and send me the codes. "
+                "This is time sensitive, I need it done within the hour. Keep this between us for now."
+            ),
+        ))
+        self.assertIn("Financial Fraud", result.score.categories_present)
+        self.assertGreaterEqual(result.score.total_score, 30)
+
+    def test_bank_detail_change_scam_end_to_end(self):
+        """End-to-end regression test: naturally-phrased vendor
+        bank-detail-change fraud is correctly identified with the
+        specific matched language, not just the generic
+        'invoice'/'payment' weak signal."""
+        result = analyze_email(EmailInput(
+            sender_email="accounts@vendor-supplies.net", sender_name="Vendor Supplies Accounting",
+            subject="Updated payment details for outstanding invoice",
+            body=(
+                "Please note that we have changed our banking details. Kindly update your "
+                "records and process the outstanding invoice of $12,400 to our new account "
+                "details immediately."
+            ),
+        ))
+        self.assertIn("Financial Fraud", result.score.categories_present)
+        fraud_finding = next(f for f in result.findings if f.category == "Financial Fraud")
+        self.assertIn("changed our banking details", fraud_finding.matched_terms)
+
 
 class TestAnalyzeEmailAttachmentRisk(unittest.TestCase):
     def test_risky_attachment_detected(self):

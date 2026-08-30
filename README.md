@@ -47,7 +47,11 @@ code, and the platform is explicit about what it cannot determine (see
   and a five-tier classification.
 - **Optional raw email-header analysis**: Reply-To/From and
   Return-Path/From mismatches, plus SPF/DKIM/DMARC results *only when
-  actually present* in the supplied headers.
+  actually present* in the supplied headers, plus the full Received
+  header chain (hop-by-hop routing) shown as-is for manual review —
+  informational only, deliberately no automated verdict is drawn from
+  it, since Received headers can be forged by an attacker who controls
+  the originating server.
 - **Investigation summary**, written from the actual findings for this
   specific message, never a generic template.
 - **Recommended response actions**, scaled to severity, plus a separate
@@ -176,7 +180,7 @@ pip install -r requirements.txt -r tests/requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-**148 tests, all passing** at the time of this pass, covering: benign
+**165 tests, all passing** at the time of this pass, covering: benign
 email handling, credential-phishing and BEC detection, urgency-language
 detection with a word-boundary false-positive check, suspicious URL
 extraction and every individual structural flag, attachment-risk
@@ -192,6 +196,55 @@ including two specific regression tests for layout bugs found and fixed
 during this pass, and a durable end-to-end regression test recreating a
 real false-positive case (see below) to guard against it recurring.
 
+## Detection Calibration
+
+This is an indicator-based tool, and indicator-based tools have false
+positives and false negatives — that's inherent to pattern matching, not
+a bug to eliminate entirely. What follows is an honest record of real
+cases found (mostly through actually testing real email, not
+hypothetical ones) and fixed, kept here so the calibration history is
+visible rather than silently absorbed into the code.
+
+**False positives fixed:**
+- A genuine Cowrywise (Nigerian fintech) marketing email scored
+  72/High Risk, driven by "urgent" inside "urgent repairs," a `wa.me`
+  chat link misread as an obfuscated URL, and a Customer.io sending
+  subdomain misread as a Return-Path mismatch.
+- A genuine FCMB (Nigerian bank) debit-alert email scored 20/Low Risk
+  from the bare word "password" — which appeared in the bank's own
+  anti-phishing warning telling customers *not* to share it.
+- Ordinary hyphenated business domains (e.g. `customer-service-team.co`)
+  were flagged as suspicious purely for containing "-service-", which
+  is far too generic a word for that signal to be meaningful.
+- Legitimate gift-card mentions (rewards programs, birthday emails,
+  employee recognition) were flagged as financial fraud after an
+  earlier fix over-corrected by making "gift card" fire alone.
+
+**False negatives fixed:**
+- A gift-card BEC scam phrased naturally ("purchase **some** gift
+  cards... send me the codes") wasn't detected at all — the only
+  existing signal was the literal phrase "purchase gift cards," which
+  doesn't match natural paraphrasing. Fixed by adding weak keywords for
+  the scam's specific *request-and-send* pattern ("send me the codes,"
+  "scratch off the back"), which co-occur with "gift card" in an actual
+  scam but not in a legitimate one.
+- A vendor bank-detail-change scam phrased naturally ("we have
+  **changed** our banking details") wasn't recognized as a strong
+  signal — only more formal wordings ("update our banking details")
+  were covered. Added several natural phrasings.
+- A tech-support-scam domain (`windows-defender-security.com`) wasn't
+  flagged at all: the hyphenated-domain check recognized "secure" but
+  not "security" — a different, very common word in exactly this kind
+  of scam domain.
+
+**Reviewed and deliberately left as-is:** a handful of borderline cases
+surfaced during testing (a password-reset link scoring a small amount
+of Low Risk for containing "verify" in its URL path; an ordinary SaaS
+payment receipt scoring Low Risk for mentioning "invoice" and
+"payment") were reviewed and kept, since they're honest, low-severity,
+non-alarming signals rather than false alarms — the alternative would
+be suppressing real signal to make specific test cases look cleaner,
+which isn't the same thing as the tool actually being more accurate.
 
 ## Limitations
 
@@ -218,7 +271,6 @@ real false-positive case (see below) to guard against it recurring.
 
 - Live URL/domain reputation intelligence integration
 - Domain registration/WHOIS-based intelligence enrichment
-- Deeper email-header enrichment (full `Received` chain parsing)
 - Attachment sandbox integration for genuine malware analysis
 - SIEM/SOC case-management workflow integration
 - Threat-intelligence feed integration for known indicator matching
